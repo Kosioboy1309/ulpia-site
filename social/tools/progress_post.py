@@ -14,28 +14,36 @@ import ulpia_style as U
 
 FONTS, CFGP, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 BASE = os.path.dirname(os.path.abspath(CFGP)); CFG = json.load(open(CFGP, encoding="utf-8")); U.setup(FONTS)
-ph = lambda p: opn(os.path.join(BASE, p)); os.makedirs(OUT, exist_ok=True)
+def ph(p, crop=None):
+    im = opn(os.path.join(BASE, p))
+    return im.crop(tuple(crop)) if crop else im
+os.makedirs(OUT, exist_ok=True)
+CC = CFG.get("cover_crop")  # [x0,y0,x1,y1] в оригинала – за да е сградата в средата
 LBL = "Прогрес на строителството"
 
 # ---------- Instagram: корица ----------
-fr, d = page(fit(ph(CFG["cover"]), W, 620, (0.5, 0.95)))
+fr, d = page(fit(ph(CFG["cover"], CC), W, 620, (0.5, 0.5)))
 label(d, 72, 640, LBL)
 T(d, 66, 668, CFG["month"].split()[0], "forum", 190, GREEN, up=False)
-T(d, 72, 905, "От плоча до колони", "forum", 50, INK)
-T(d, 72, 985, "Плъзнете, за да видите как върви обектът.", "manrope", 27, MUTED, w=500)
+T(d, 72, 905, CFG.get("cover_sub", "От плоча до колони"), "forum", 50, INK)
+T(d, 72, 985, CFG.get("cover_note", "Плъзнете, за да видите как върви обектът."), "manrope", 27, MUTED, w=500)
 pill(d, 72, 1060, CFG["month"], size=22)
 band(d); fr.save(f"{OUT}/1.jpg", quality=92); n = 1
 # ---------- Instagram: снимки ----------
 tot = len(CFG["slides"])
 for i, s in enumerate(CFG["slides"], 1):
-    n += 1; fr, d = page(fit(ph(s["src"]), W, 860, (0.5, 0.55)), panel_top=800)
+    n += 1
+    if s.get("notext"):  # снимка на цяла височина, без текст (само УЛПИЯ и лентата)
+        fr, d = page(fit(ph(s["src"]), W, BAND_Y, tuple(s.get("focus", (0.5, 0.5)))), panel_top=BAND_Y)
+        band(d); fr.save(f"{OUT}/{n}.jpg", quality=92); continue
+    fr, d = page(fit(ph(s["src"], s.get("crop")), W, 860, (0.5, 0.5)), panel_top=800)
     label(d, 72, 868, f"{LBL} · {i:02d} / {tot:02d}")
     lines = wrap(s["title"], "forum", 400, 80, 940); y = 920
     for ln in lines: T(d, 72, y, ln, "forum", 80, GREEN); y += 96
     T(d, 72, y + 14, s["sub"], "manrope", 30, MUTED, w=500)
     band(d); fr.save(f"{OUT}/{n}.jpg", quality=92)
 # ---------- Instagram: последен кадър ----------
-n += 1; fr, d = page(fit(ph(CFG["cover"]), W, 620, (0.5, 0.95)))
+n += 1; fr, d = page(fit(ph(CFG["cover"], CC), W, 620, (0.5, 0.5)))
 label(d, 72, 640, "Строителството продължава")
 for i, t in enumerate(["Вашият нов дом", "расте"]): T(d, 72, 690 + i * 92, t, "forum", 84, GREEN)
 for i, t in enumerate(CFG["why"]):
@@ -43,7 +51,7 @@ for i, t in enumerate(CFG["why"]):
 band(d, "Запишете оглед"); fr.save(f"{OUT}/{n}.jpg", quality=92)
 
 # ---------- Facebook A: лента с етапи ----------
-a = CFG["fb_a"]; fr, d = page(fit(ph(CFG["cover"]), W, 620, (0.5, 0.95)))
+a = CFG["fb_a"]; fr, d = page(fit(ph(CFG["cover"], CC), W, 620, (0.5, 0.5)))
 label(d, 72, 640, LBL)
 T(d, 66, 684, a["title"], "forum", 88, GREEN)
 T(d, 72, 800, a["sub"], "manrope", 28, MUTED, w=500)
@@ -56,7 +64,7 @@ pill(d, 72, 1118, CFG["month"], size=22)
 band(d); fr.save(f"{OUT}/fb_a.jpg", quality=92)
 
 # ---------- Facebook B: преди / сега (като „Паркомясто −50%“) ----------
-b = CFG["fb_b"]; fr, d = page(fit(ph(b["after"]), W, 620, (0.5, 0.95)))
+b = CFG["fb_b"]; fr, d = page(fit(ph(b["after"], CC if b["after"] == CFG["cover"] else None), W, 620, (0.5, 0.5)))
 pill(d, 72, 488, "СЕГА", size=20, fill=GREEN, h=48, pad=24)
 label(d, 72, 640, "Прогрес на обекта")
 for i, t in enumerate(b["title"]): T(d, 66, 688 + i * 96, t, "forum", 82, GREEN)
